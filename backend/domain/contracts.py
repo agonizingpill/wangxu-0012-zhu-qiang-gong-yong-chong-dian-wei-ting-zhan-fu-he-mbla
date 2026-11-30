@@ -93,3 +93,23 @@ class DisputeInput(Input):
 class SignOff(Input):
     analysis_job: int = Field(gt=0)
     rationale: str = Field(min_length=5, max_length=500)
+
+
+class CorrectionInput(Input):
+    reference: Code
+    service_ref: Code
+    started_at: AwareDatetime
+    ended_at: AwareDatetime
+    category: ServiceCategory
+    reason: str = Field(min_length=5, max_length=500)
+
+    @model_validator(mode="after")
+    def ordered(self):
+        if self.started_at >= self.ended_at:
+            raise ValueError("Self-test interval must start before it ends")
+        return self
+
+
+class CorrectionSignOff(Input):
+    analysis_job: int = Field(gt=0)
+    rationale: str = Field(min_length=5, max_length=500)

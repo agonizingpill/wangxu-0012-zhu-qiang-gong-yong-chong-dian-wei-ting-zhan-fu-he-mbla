@@ -18,6 +18,15 @@
 - 分段任务使用 PostgreSQL 队列及独立 worker，带证据版本和输入摘要。新增维修时段会作废先前分段。
 - 申诉按单据签发一次。签发使用当前证据版本，成功后封存会话证据。
 
+### 退款的更正单
+
+单据签发后才查出一段功耗实际来自负载自检时，不再改原回执，而是另立更正单。
+
+- `POST /idle-disputes/{reference}/corrections` 由操作员登记自检窗（`service_ref`、起止、类别）。更正单须在原签发后进行。
+- 重新拟合时剔除本单自检窗以及本申诉历次已签更正单确认过的自检窗触及的整个计量窗，用剩余读数重新拟合停占。剩余读数分不开（可分离样本不足）时更正单置为 `held`，留待人工处理，不能签发。
+- 两张更正单可先后签发；每次签发按新的已确认自检与累计已退金额重算。若拟合依据（已确认自检集合或证据版本）在排队后变化，则退回 `pending` 重新分析，复核依据变了就退回重审。
+- `POST /corrections/{reference}/fee-decision` 由与申诉登记员不同的主管签发。签发只补“应退额超过累计已退”的部分；自检窗在签发时一并写入维修日历生效。签发重复提交不重复出账，返回原补退回执（`GET /corrections/{reference}/fee-decision`）。原回执仍可按编号查询。
+
 ## 一班的操作
 
 1. 08:27 东口入库票 `E-0827` 进入东库。
@@ -46,6 +55,7 @@ docker compose exec -T backend python -m scripts.seed_demo
 - `POST /sessions/PLUG-0830/segmentation` 获取作业编号，用 `GET /jobs/{id}` 查看分析回执。
 - `GET /idle-disputes/CASE-8340` 查看申诉状态。
 - 以管理员身份调用 `POST /idle-disputes/CASE-8340/fee-decision`，传入 `analysis_job` 和 `rationale`。
+- 签发后发现自检：操作员 `POST /idle-disputes/CASE-8340/corrections` 登记更正单，`GET /idle-disputes/CASE-8340/corrections` 查看更正单与累计已退；主管 `POST /corrections/{correction_ref}/fee-decision` 签发补退。
 
 | 运行部件 | 职责 |
 |---|---|
